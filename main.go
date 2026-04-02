@@ -41,7 +41,7 @@ func (p Player) dist2(c Cube) float32 {
 	px := float64(c.x - p.x)
 	py := float64(c.y - p.y)
 	pz := float64(c.z - p.z)
-	return float32(px*px + py*py*pz*pz)
+	return float32(px*px + py*py + pz*pz)
 }
 
 func (p Player) castPoint(v rl.Vector3) (rl.Vector2, bool) {
@@ -73,13 +73,20 @@ func (p Player) castPoint(v rl.Vector3) (rl.Vector2, bool) {
 
 func NewWorld() *World {
 	world := World{}
-	size := 1
+	size := 30
 	for x := range size {
 		for z := range size {
-			world.cubes = append(world.cubes, Cube{x: float32((x - size/2) * CUBE_WIDTH), y: -200, z: float32((z-size/2)*CUBE_WIDTH - CUBE_WIDTH/2), w: 100})
+			world.cubes = append(world.cubes, Cube{x: float32((x - size/2) * CUBE_WIDTH), y: -200, z: float32((z - size/2) * CUBE_WIDTH), w: 100})
 		}
 	}
-	world.p = &Player{x: 0, y: 0, z: 0, tx: 0, ty: 0}
+	for y := range 5 {
+		for x := range 9 - y*2 {
+			for z := range 9 - y*2 {
+				world.cubes = append(world.cubes, Cube{x: float32((x + y) * CUBE_WIDTH), y: -100 + float32(y*CUBE_WIDTH), z: float32((z + y) * CUBE_WIDTH), w: 100})
+			}
+		}
+	}
+	world.p = &Player{x: 0, y: 0, z: -1000, tx: 0, ty: 0}
 	return &world
 }
 
@@ -101,7 +108,7 @@ func Sign(v float32) float32 {
 
 func sides(dx, dy, dz float32) [][]float32 {
 	return [][]float32{
-		{dx, 1, 1}, {dx, -1, 1}, {dx, -1, -1}, {dx, 1, -1},
+		{dx, 1, -1}, {dx, -1, -1}, {dx, -1, 1}, {dx, 1, 1},
 		{1, dy, 1}, {-1, dy, 1}, {-1, dy, -1}, {1, dy, -1},
 		{1, 1, dz}, {-1, 1, dz}, {-1, -1, dz}, {1, -1, dz},
 	}
@@ -113,12 +120,8 @@ func (w *World) draw(c Cube) {
 	dz := Sign(w.p.z - c.z)
 	points := sides(dx, dy, dz)
 
-	for i := range 3 {
+	for i := range len(points) / 4 {
 		var vs []rl.Vector2
-		// p, ok := w.p.castPoint(rl.NewVector3(c.x+dx*c.w/2, c.y, c.z))
-		// if ok {
-		// 	vs = append(vs, p)
-		// }
 		for j := range 4 {
 			sx, sy, sz := points[i*4+j][0], points[i*4+j][1], points[i*4+j][2]
 			p, ok := w.p.castPoint(rl.NewVector3(c.x+sx*c.w/2, c.y+sy*c.w/2, c.z+sz*c.w/2))
@@ -133,43 +136,6 @@ func (w *World) draw(c Cube) {
 			rl.DrawLineStrip(vs, rl.LightGray)
 		}
 	}
-
-	// var ok = true
-	// var vs []rl.Vector2
-	// for _, a := range []int{0, 1, 3, 2} {
-	// 	s1 := float32((a/2)*2 - 1)
-	// 	s2 := float32((a%2)*2 - 1)
-	// 	p, ok := w.p.castPoint(rl.NewVector3(c.x+dx, c.y+s1*c.w/2, c.z+s2*c.w/2))
-	// 	if !ok {
-	// 		return
-	// 	}
-	// 	vs = append(vs, p)
-	// }
-	// if len(vs) == 4 {
-	// 	rl.DrawTriangleFan(vs, rl.SkyBlue)
-	// 	vs = append(vs, vs[0])
-	// 	rl.DrawLineStrip(vs, rl.LightGray)
-	// }
-
-	// p1, ok := w.p.castPoint(rl.NewVector3(c.x-c.w/2, c.y-c.w/2, c.z-c.w/2))
-	// if !ok {
-	// 	return
-	// }
-	// p2, ok := w.p.castPoint(rl.NewVector3(c.x+c.w/2, c.y-c.w/2, c.z-c.w/2))
-	// if !ok {
-	// 	return
-	// }
-	// p3, ok := w.p.castPoint(rl.NewVector3(c.x+c.w/2, c.y-c.w/2, c.z+c.w/2))
-	// if !ok {
-	// 	return
-	// }
-	// p4, ok := w.p.castPoint(rl.NewVector3(c.x-c.w/2, c.y-c.w/2, c.z+c.w/2))
-	// if !ok {
-	// 	return
-	// }
-
-	// rl.DrawTriangleFan([]rl.Vector2{p1, p2, p3, p4}, rl.SkyBlue)
-	// rl.DrawLineStrip([]rl.Vector2{p1, p2, p3, p4, p1}, rl.LightGray)
 }
 
 func (w *World) update() {
@@ -220,6 +186,7 @@ func main() {
 	rl.SetConfigFlags(uint32(rl.FlagVsyncHint))
 	rl.InitWindow(WIDTH, HEIGHT, "Vision")
 	rl.DisableCursor()
+	rl.DisableBackfaceCulling()
 	defer rl.CloseWindow()
 
 	world := NewWorld()
